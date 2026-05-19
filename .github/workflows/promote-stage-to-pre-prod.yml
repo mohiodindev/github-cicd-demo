@@ -1,0 +1,43 @@
+# =============================================================================
+# Auto Promote: stage → pre-prod
+# =============================================================================
+# Trigger: push to `stage` (often from the dev→stage workflow above)
+# Behavior: merge latest `stage` into `pre-prod` and push
+# =============================================================================
+
+name: Promote stage to pre-prod
+
+on:
+  push:
+    branches:
+      - stage
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    name: Merge stage into pre-prod
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.head_commit == null ||
+      !contains(github.event.head_commit.message, 'back-merge')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge stage into pre-prod
+        run: |
+          git fetch origin stage pre-prod
+          git checkout pre-prod
+          git merge origin/stage --no-edit -m "chore: auto-promote stage → pre-prod [skip ci]"
+          git push origin pre-prod

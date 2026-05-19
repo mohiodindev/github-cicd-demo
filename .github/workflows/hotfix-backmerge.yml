@@ -1,0 +1,56 @@
+# =============================================================================
+# Hotfix Back-merge (optional helper workflow)
+# =============================================================================
+# Trigger: push to `prod` after a hotfix merge
+# Behavior: back-merge prod → pre-prod → stage → dev
+#
+# Hotfix flow (manual branches):
+#   1. hotfix/* created FROM prod
+#   2. PR/merge hotfix → pre-prod → prod (use promote workflow or manual)
+#   3. This workflow syncs lower environments with prod
+#
+# You can also run back-merges manually; this automates the sync step.
+# =============================================================================
+
+name: Hotfix back-merge
+
+on:
+  push:
+    branches:
+      - prod
+
+permissions:
+  contents: write
+
+jobs:
+  backmerge:
+    name: Back-merge prod to lower branches
+    runs-on: ubuntu-latest
+    # Only run for hotfix or manual prod updates (skip routine auto-promote)
+    if: >-
+      github.event.head_commit != null &&
+      (contains(github.event.head_commit.message, 'hotfix') ||
+       contains(github.event.head_commit.message, '[hotfix]'))
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Back-merge prod into pre-prod, stage, and dev
+        run: |
+          git fetch origin prod pre-prod stage dev
+
+          for branch in pre-prod stage dev; do
+            echo "Merging prod into $branch..."
+            git checkout "$branch"
+            git merge origin/prod --no-edit -m "chore: back-merge prod → $branch after hotfix"
+            git push origin "$branch"
+          done

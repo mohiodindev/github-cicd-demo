@@ -1,0 +1,55 @@
+# =============================================================================
+# CI Workflow — runs on every Pull Request targeting the `dev` branch
+# =============================================================================
+# Purpose: Validate code quality before merging feature branches into dev.
+# Steps: checkout → install → lint → test → build validation
+# =============================================================================
+
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - dev
+
+# Cancel in-progress runs for the same PR when new commits are pushed
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Download repository source code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 2: Install Node.js (LTS) for consistent CI environment
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # Step 3: Install project dependencies from package-lock.json
+      - name: Install dependencies
+        run: npm ci
+
+      # Step 4: Run ESLint — catches style and common logic issues
+      - name: Run ESLint
+        run: npm run lint
+
+      # Step 5: Verify Prettier formatting (no auto-fix in CI)
+      - name: Check Prettier formatting
+        run: npm run format:check
+
+      # Step 6: Run Jest unit/integration tests
+      - name: Run tests
+        run: npm test
+
+      # Step 7: Validate project can load (simulates a build step)
+      - name: Build validation
+        run: npm run build

@@ -1,0 +1,48 @@
+# =============================================================================
+# Auto Promote: dev → stage
+# =============================================================================
+# Trigger: push to `dev` (typically after a merged PR)
+# Behavior: merge latest `dev` into `stage` and push
+#
+# Prerequisites:
+#   - Workflow needs write access to contents (see permissions below)
+#   - Branch protection on `stage` should allow this workflow OR use a PAT
+# =============================================================================
+
+name: Promote dev to stage
+
+on:
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    name: Merge dev into stage
+    runs-on: ubuntu-latest
+    # Skip when this push came from a back-merge (avoids promotion loops)
+    if: >-
+      github.event.head_commit == null ||
+      !contains(github.event.head_commit.message, 'back-merge')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge dev into stage
+        run: |
+          git fetch origin dev stage
+          git checkout stage
+          git merge origin/dev --no-edit -m "chore: auto-promote dev → stage [skip ci]"
+          git push origin stage
