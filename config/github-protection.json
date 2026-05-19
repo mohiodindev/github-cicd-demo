@@ -1,0 +1,31 @@
+{
+  "ci_status_check": "Lint, Test & Build",
+  "production_environment": "production",
+  "branches": {
+    "dev": {
+      "required_approving_review_count": 1,
+      "require_status_checks": true,
+      "strict_status_checks": true,
+      "block_force_push": true,
+      "block_deletion": true
+    },
+    "stage": {
+      "promotion_branch": true,
+      "block_force_push": true,
+      "block_deletion": true
+    },
+    "pre-prod": {
+      "promotion_branch": true,
+      "block_force_push": true,
+      "block_deletion": true
+    },
+    "prod": {
+      "required_approving_review_count": 1,
+      "require_status_checks": false,
+      "strict_status_checks": false,
+      "block_force_push": true,
+      "block_deletion": true,
+      "note": "Manual approval uses the production environment in the workflow. PR rules are relaxed so GitHub Actions can promote after approval."
+    }
+  }
+}

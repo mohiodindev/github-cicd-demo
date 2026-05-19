@@ -53,6 +53,22 @@ This project uses a **promotion pipeline** across four long-lived branches. Feat
 
 ## 1. Feature development flow
 
+### Auto PR (no `gh` on developer machine)
+
+Developers only **push** via SSH or HTTPS token. Workflow `auto-pr-to-dev.yml` opens a PR into `dev` automatically.
+
+**One-time repo setting:** Settings → Actions → General → allow Actions to **create pull requests**.
+
+```
+git push origin feature/test-api   →   Auto PR to dev   →   CI runs on PR
+```
+
+If a PR already exists for that branch, the workflow skips (new commits still update the same PR).
+
+### Manual PR (optional)
+
+You can still open a PR from the GitHub UI or `gh pr create` if you prefer.
+
 ```
 Developer                    GitHub
 ─────────                    ──────
@@ -63,7 +79,7 @@ git checkout -b feature/test-api
 # implement + test locally
 git push -u origin feature/test-api
 
-Open PR: feature/test-api → dev
+PR: auto-created OR manual → dev
                              │
                              ▼
                         CI workflow runs

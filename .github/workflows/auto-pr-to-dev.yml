@@ -1,0 +1,76 @@
+# =============================================================================
+# Auto Pull Request: feature/* → dev
+# =============================================================================
+# Developers only need: git push (SSH or HTTPS token). No gh CLI required.
+#
+# On push to any feature/* branch, this workflow opens a PR into dev
+# (or skips if a PR already exists for that branch).
+#
+# Repo setting (one-time):
+#   Settings → Actions → General →
+#   "Allow GitHub Actions to create and approve pull requests" → ON
+# =============================================================================
+
+name: Auto PR to dev
+
+on:
+  push:
+    branches:
+      - 'feature/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  open-pr:
+    name: Create PR to dev
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # gh is pre-installed on GitHub-hosted runners (developers don't need it locally)
+      - name: Open PR into dev (if none exists)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+
+          # Skip if PR already open for this branch → dev
+          EXISTING=$(gh pr list --base dev --head "$BRANCH" --state open --json number --jq 'length')
+          if [ "$EXISTING" != "0" ]; then
+            echo "PR already exists for $BRANCH → dev. Skipping."
+            gh pr list --base dev --head "$BRANCH" --state open
+            exit 0
+          fi
+
+          # Build title from branch name: feature/test-api → Test api
+          TITLE=$(echo "$BRANCH" | sed 's|^feature/||' | tr '-_' ' ' | awk '{for(i=1;i<=NF;i++) $i=toupper(substr($i,1,1)) tolower(substr($i,2));}1')
+          TITLE="feat: $TITLE"
+
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+
+          gh pr create \
+            --base dev \
+            --head "$BRANCH" \
+            --title "$TITLE" \
+            --body "$(cat <<EOF
+          ## Auto-generated PR
+
+          Opened automatically when \`$BRANCH\` was pushed.
+
+          **Latest commit:** $COMMIT_MSG
+
+          ### Checklist
+          - [ ] CI passed (lint, test, build)
+          - [ ] Code reviewed
+          - [ ] Ready to merge into \`dev\`
+
+          > Push more commits to this branch to update the PR. CI runs on each PR update.
+          EOF
+          )"
+
+          echo "Created PR: $BRANCH → dev"
